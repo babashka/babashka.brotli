@@ -44,7 +44,7 @@
        (catch clojure.lang.ExceptionInfo e (ex-data e))))
 
 (deftest round-trip-test
-  (doseq [size [0 1 1000 32767 32768 32769 131071 131072 131073 500000]
+  (doseq [size [0 1 1000 4095 4096 4097 32767 32768 32769 131071 131072 131073 500000]
           [kind bs] {:random (random-bytes size)
                      :repeated (byte-array size (byte 7))}]
     (testing (str kind " " size)
