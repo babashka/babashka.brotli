@@ -44,7 +44,7 @@ Returns `data` compressed with brotli in a byte array.
     Use 11 for data that is compressed once and sent many times.
   - `:window-log`: the maximum window size as a power of 2, from 10 to 24.
     22 by default, which is 4 MB.
-<p><sub><a href="https://github.com/babashka/babashka.brotli/blob/main/src/babashka/brotli.clj#L163-L188">Source</a></sub></p>
+<p><sub><a href="https://github.com/babashka/babashka.brotli/blob/main/src/babashka/brotli.clj#L164-L189">Source</a></sub></p>
 
 ## <a name="babashka.brotli/decompress">`decompress`</a>
 ``` clojure
@@ -64,7 +64,7 @@ Returns the decompressed content of `bs` in a byte array.
 
   - `:max-size`: the largest output to return, in bytes. No limit by default.
     Throws an `ex-info` if the output is larger.
-<p><sub><a href="https://github.com/babashka/babashka.brotli/blob/main/src/babashka/brotli.clj#L338-L380">Source</a></sub></p>
+<p><sub><a href="https://github.com/babashka/babashka.brotli/blob/main/src/babashka/brotli.clj#L339-L386">Source</a></sub></p>
 
 ## <a name="babashka.brotli/input-stream">`input-stream`</a>
 ``` clojure
@@ -84,7 +84,7 @@ Returns a `java.io.InputStream` that reads brotli compressed data from `in`.
   For data from an untrusted source, limit the number of bytes you read.
 
   Closing the stream closes `in` and frees native memory.
-<p><sub><a href="https://github.com/babashka/babashka.brotli/blob/main/src/babashka/brotli.clj#L270-L336">Source</a></sub></p>
+<p><sub><a href="https://github.com/babashka/babashka.brotli/blob/main/src/babashka/brotli.clj#L271-L337">Source</a></sub></p>
 
 ## <a name="babashka.brotli/output-stream">`output-stream`</a>
 ``` clojure
@@ -114,4 +114,4 @@ Returns a `java.io.OutputStream` that writes brotli compressed data to `out`.
     18 by default, which is 256 KB.
     A larger window finds repetition at a larger distance and takes more memory.
     An open stream with `:window-log` 22 takes up to 15 MB.
-<p><sub><a href="https://github.com/babashka/babashka.brotli/blob/main/src/babashka/brotli.clj#L190-L268">Source</a></sub></p>
+<p><sub><a href="https://github.com/babashka/babashka.brotli/blob/main/src/babashka/brotli.clj#L191-L269">Source</a></sub></p>

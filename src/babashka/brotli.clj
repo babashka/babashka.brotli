@@ -63,6 +63,7 @@
 
 (def ^:private stream-buffer-size 32768)
 (def ^:private block-size 131072)
+(def ^:private min-output-size 4096)
 
 (defn- create-ctx [create]
   (let [ctx (create ffi/null ffi/null ffi/null)]
@@ -349,32 +350,37 @@
     Throws an `ex-info` if the output is larger."
   ([bs] (decompress bs nil))
   ([bs {:keys [max-size]}]
-   (let [result (ByteArrayOutputStream.)
+   (let [size (alength ^bytes bs)
+         dst-size (-> (* 8 size) (max (long min-output-size)) (min (long block-size)))
+         result (ByteArrayOutputStream.)
          ctx (create-decoder)]
      (try
        (with-open [arena (ffi/confined-arena)]
          (let [{:keys [dst] :as bufs} (buffers arena
                                                (ffi/alloc-from arena [:array :byte] bs)
-                                               (ffi/alloc arena block-size))]
-           (set-input! bufs (alength ^bytes bs))
+                                               (ffi/alloc arena dst-size))]
+           (set-input! bufs size)
            (loop []
-             (set-output! bufs block-size)
+             (set-output! bufs dst-size)
              (let [status (decompress-step! ctx bufs)
-                   n (long (output-count bufs block-size))]
+                   n (long (output-count bufs dst-size))]
                (when (= result-error status)
                  (let [message (error-name ctx)]
                    (throw (ex-info (str "brotli: " message) {:error message}))))
                (when (and max-size (> (+ (.size result) n) (long max-size)))
                  (throw (ex-info (str "brotli: output is larger than :max-size " max-size)
                                  {:max-size max-size})))
-               (when (pos? n)
-                 (.write result ^bytes (ffi/read-array dst :byte n) 0 (int n)))
-               (cond (= result-more-output status) (recur)
-                     (not= result-finished status)
-                     (throw (ex-info "brotli: input ends before the end of the data"
-                                     {:error "Truncated input"}))
-                     (input-left? bufs)
-                     (throw (ex-info "brotli: data after the end of the brotli data"
-                                     {:error "Trailing data"})))))
-           (.toByteArray result)))
+               (if (and (= result-finished status) (not (input-left? bufs)) (zero? (.size result)))
+                 (ffi/read-array dst :byte n)
+                 (do
+                   (when (pos? n)
+                     (.write result ^bytes (ffi/read-array dst :byte n) 0 (int n)))
+                   (cond (= result-more-output status) (recur)
+                         (not= result-finished status)
+                         (throw (ex-info "brotli: input ends before the end of the data"
+                                         {:error "Truncated input"}))
+                         (input-left? bufs)
+                         (throw (ex-info "brotli: data after the end of the brotli data"
+                                         {:error "Trailing data"}))
+                         :else (.toByteArray result))))))))
        (finally (c-free-decoder ctx))))))
