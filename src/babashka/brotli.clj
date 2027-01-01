@@ -59,6 +59,7 @@
 (def ^:private default-quality 5)
 (def ^:private default-window-log 22)
 (def ^:private default-stream-window-log 18)
+(def ^:private max-window-log 24)
 
 (def ^:private stream-buffer-size 32768)
 (def ^:private block-size 131072)
@@ -180,7 +181,8 @@
              dst (ffi/alloc arena bound)
              dst-size (ffi/alloc-from arena :size_t bound)]
          (when (zero? (long (c-compress (or quality default-quality)
-                                        (or window-log default-window-log)
+                                        ;; brotli writes a non-standard format above 24
+                                        (min (or window-log default-window-log) max-window-log)
                                         mode-generic size src dst-size dst)))
            (throw (ex-info "brotli: compression failed" {:error "Compression failed"})))
          (ffi/read-array dst :byte (ffi/read dst-size :size_t)))))))
@@ -194,6 +196,7 @@
   Flush once per message, since each flush adds a few bytes.
 
   Closing the stream ends the brotli data, closes `out` and frees native memory.
+  If another thread is writing to the stream, close waits for that write.
   Writing to a closed stream throws an IOException.
 
   An open stream with the default options takes up to 3 MB of native memory.

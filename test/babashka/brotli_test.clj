@@ -70,7 +70,12 @@
           data (concat-bytes bs bs)]
       (doseq [compress [brotli/compress compress-stream]]
         (is (< (alength (compress data {:window-log 18})) 51000))
-        (is (> (alength (compress data {:window-log 10})) 99000))))))
+        (is (> (alength (compress data {:window-log 10})) 99000)))))
+  (testing ":window-log 25 and 30 produce the same bytes as :window-log 24"
+    (let [bs (utf8 "hello")]
+      (doseq [compress [brotli/compress compress-stream]
+              window-log [25 30]]
+        (is (same? (compress bs {:window-log 24}) (compress bs {:window-log window-log})) window-log)))))
 
 (deftest stream-window-test
   (let [window-bits #(bit-and 15 (aget (compress-stream (utf8 "hello") %) 0))]
