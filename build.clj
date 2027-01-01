@@ -1,0 +1,64 @@
+(ns build
+  (:require
+   [clojure.string :as str]
+   [clojure.tools.build.api :as b]
+   [utils]))
+
+(def lib 'org.babashka/brotli)
+(def version (utils/format-version))
+(def class-dir "target/classes")
+(def basis (b/create-basis {:project "deps.edn"}))
+(def jar-file (format "target/%s-%s.jar" (name lib) version))
+
+(def manifest "resources/META-INF/babashka/artifacts/org.babashka/brotli/manifest.edn")
+
+(defn clean [_]
+  (b/delete {:path "target"}))
+
+(defn jar [opts]
+  (when-not (.exists (b/resolve-path manifest))
+    (throw (ex-info (str "Missing " manifest ", run bb native:download-manifest") {:babashka/exit 1})))
+  (when (:verbose opts)
+    (println "Building jar..."))
+  (clean nil)
+  (b/write-pom {:class-dir class-dir
+                :lib lib
+                :version version
+                :basis basis
+                :src-dirs ["src"]
+                :scm {:url "https://github.com/babashka/babashka.brotli"
+                      :connection "scm:git:git@github.com:babashka/babashka.brotli.git"
+                      :developerConnection "scm:git:git@github.com:babashka/babashka.brotli.git"
+                      :tag (format "v%s" version)}
+                :pom-data
+                [[:description "Brotli compression for Clojure and babashka"]
+                 [:url "https://github.com/babashka/babashka.brotli"]
+                 [:licenses
+                  [:license
+                   [:name "MIT License"]
+                   [:url "https://opensource.org/license/mit/"]]]]})
+  (b/copy-dir {:src-dirs ["src" "resources"]
+               :target-dir class-dir})
+  (b/jar {:class-dir class-dir
+          :jar-file jar-file}))
+
+(defn install [_]
+  (jar {})
+  (b/install {:basis basis
+              :lib lib
+              :version version
+              :jar-file jar-file
+              :class-dir class-dir}))
+
+(defn deploy [opts]
+  (jar opts)
+  (try ((requiring-resolve 'babashka.deps-deploy/deploy)
+        (merge {:installer :remote
+                :artifact jar-file
+                :pom-file (b/pom-path {:lib lib :class-dir class-dir})}
+               opts))
+       (catch Exception e
+         (if-not (str/includes? (ex-message e) "redeploying non-snapshots is not allowed")
+           (throw e)
+           (println "This release was already deployed."))))
+  opts)
