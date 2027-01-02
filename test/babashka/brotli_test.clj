@@ -137,6 +137,34 @@
     (is (= -1 (.read ^InputStream in)))
     (.close in)))
 
+(deftest small-read-test
+  (let [baos (ByteArrayOutputStream.)
+        out (brotli/output-stream baos)
+        data (str/join " " (range 30000))]
+    (.write out (utf8 data))
+    (.flush out)
+    (doseq [size [1 4 1000]]
+      (testing (str "reads of " size " bytes return all flushed data before the EOFException")
+        (let [in (brotli/input-stream (ByteArrayInputStream. (.toByteArray baos)))
+              buf (byte-array size)
+              result (ByteArrayOutputStream.)]
+          (is (thrown? EOFException
+                       (loop []
+                         (.write result buf 0 (.read ^InputStream in buf))
+                         (recur))))
+          (is (= data (text (.toByteArray result)))))))
+    (.close out))
+  (testing "reads of 4 bytes return available data while the input is open"
+    (let [pipe-in (PipedInputStream. 65536)
+          out (brotli/output-stream (PipedOutputStream. pipe-in))
+          in (brotli/input-stream pipe-in)
+          buf (byte-array 4)]
+      (.write out (utf8 "hello world"))
+      (.flush out)
+      (is (= [4 4 3] (vec (repeatedly 3 #(deref (future (.read ^InputStream in buf)) 5000 :timeout)))))
+      (.close out)
+      (.close in))))
+
 (deftest output-stream-test
   (testing "single bytes and slices"
     (let [baos (ByteArrayOutputStream.)]

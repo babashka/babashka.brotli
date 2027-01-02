@@ -43,6 +43,7 @@
 (defcfn ^:private c-free-decoder {:library lib} "BrotliDecoderDestroyInstance" [:pointer] :void)
 (defcfn ^:private c-decompress-stream {:library lib} "BrotliDecoderDecompressStream"
   [:pointer :pointer :pointer :pointer :pointer :pointer] :int)
+(defcfn ^:private c-more-decoded {:library lib} "BrotliDecoderHasMoreOutput" [:pointer] :int)
 (defcfn ^:private c-error-code {:library lib} "BrotliDecoderGetErrorCode" [:pointer] :int)
 (defcfn ^:private c-error-string {:library lib} "BrotliDecoderErrorString" [:int] :string)
 
@@ -301,7 +302,7 @@
                       (when (= result-error result)
                         (throw (IOException. (str "brotli: " (error-name ctx)))))
                       (reset! finished? (= result-finished result))
-                      (reset! pending? (= result-more-output result))
+                      (reset! pending? (pos? (long (c-more-decoded ctx))))
                       (when (pos? n)
                         ;; copies twice, see https://github.com/babashka/ffi/issues/61
                         (System/arraycopy (ffi/read-array dst :byte n) 0 b (int off) (int n)))
