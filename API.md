@@ -64,7 +64,7 @@ Returns the decompressed content of `bs` in a byte array.
 
   - `:max-size`: the largest output to return, in bytes. No limit by default.
     Throws an `ex-info` if the output is larger.
-<p><sub><a href="https://github.com/babashka/babashka.brotli/blob/main/src/babashka/brotli.clj#L339-L386">Source</a></sub></p>
+<p><sub><a href="https://github.com/babashka/babashka.brotli/blob/main/src/babashka/brotli.clj#L339-L387">Source</a></sub></p>
 
 ## <a name="babashka.brotli/input-stream">`input-stream`</a>
 ``` clojure

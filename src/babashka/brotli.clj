@@ -68,7 +68,7 @@
 (defn- create-ctx [create]
   (let [ctx (create ffi/null ffi/null ffi/null)]
     (when (ffi/null? ctx)
-      (throw (ex-info "brotli: cannot allocate a context" {:error "Out of memory"})))
+      (throw (ex-info "brotli: cannot create a context" {})))
     ctx))
 
 (defn- create-encoder [{:keys [quality window-log]}]
@@ -185,7 +185,7 @@
                                         ;; brotli writes a non-standard format above 24
                                         (min (or window-log default-window-log) max-window-log)
                                         mode-generic size src dst-size dst)))
-           (throw (ex-info "brotli: compression failed" {:error "Compression failed"})))
+           (throw (ex-info "brotli: compression failed" {})))
          (ffi/read-array dst :byte (ffi/read dst-size :size_t)))))))
 
 (defn output-stream
@@ -225,7 +225,7 @@
                        (.write out ^bytes (ffi/read-array dst :byte n) 0 (int n))))
                    (when (or (input-left? bufs) (pos? (long (c-more-output ctx))))
                      (recur))))
-         finish! (fn [op]
+         run-op! (fn [op]
                    (set-input! bufs 0)
                    (step! op))
          attempt! (fn [f]
@@ -257,13 +257,13 @@
          ([b off len] (write! b off len)))
        (flush []
          (attempt! (fn []
-                     (finish! op-flush)
+                     (run-op! op-flush)
                      (.flush out))))
        (close []
          (locking lock
            (when @live?
              (try
-               (when-not @failed? (finish! op-finish))
+               (when-not @failed? (run-op! op-finish))
                (finally
                  (try (free!)
                       (finally (.close out))))))))))))
@@ -370,17 +370,18 @@
                (when (and max-size (> (+ (.size result) n) (long max-size)))
                  (throw (ex-info (str "brotli: output is larger than :max-size " max-size)
                                  {:max-size max-size})))
-               (if (and (= result-finished status) (not (input-left? bufs)) (zero? (.size result)))
-                 (ffi/read-array dst :byte n)
-                 (do
-                   (when (pos? n)
-                     (.write result ^bytes (ffi/read-array dst :byte n) 0 (int n)))
-                   (cond (= result-more-output status) (recur)
-                         (not= result-finished status)
-                         (throw (ex-info "brotli: input ends before the end of the data"
-                                         {:error "Truncated input"}))
-                         (input-left? bufs)
-                         (throw (ex-info "brotli: data after the end of the brotli data"
-                                         {:error "Trailing data"}))
-                         :else (.toByteArray result))))))))
+               (cond (= result-more-output status)
+                     (do (.writeBytes result ^bytes (ffi/read-array dst :byte n))
+                         (recur))
+                     (not= result-finished status)
+                     (throw (ex-info "brotli: input ends before the end of the data"
+                                     {:error "Truncated input"}))
+                     (input-left? bufs)
+                     (throw (ex-info "brotli: data after the end of the brotli data"
+                                     {:error "Trailing data"}))
+                     (zero? (.size result))
+                     (ffi/read-array dst :byte n)
+                     :else
+                     (do (.writeBytes result ^bytes (ffi/read-array dst :byte n))
+                         (.toByteArray result)))))))
        (finally (c-free-decoder ctx))))))
