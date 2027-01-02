@@ -78,4 +78,3 @@
 
 (http/run-server app {:port 8080})
 (println "http://localhost:8080")
-@(promise)
