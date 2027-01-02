@@ -3,6 +3,7 @@
   (:require [babashka.deps :as deps]))
 
 (deps/add-deps '{:deps {org.babashka/brotli {:mvn/version "0.1.1"}
+                        ;; reitit 0.11.0 does not load in bb, the master branch does
                         metosin/reitit-core {:git/url "https://github.com/metosin/reitit"
                                              :git/sha "d64885ad9441c0c941ebdcaa12150a748758615c"
                                              :deps/root "modules/reitit-core"
@@ -11,6 +12,7 @@
                                              :git/sha "d64885ad9441c0c941ebdcaa12150a748758615c"
                                              :deps/root "modules/reitit-ring"
                                              :deps/manifest :deps}
+                        ;; dependencies of reitit, which bb does not read from its project.clj
                         meta-merge/meta-merge {:mvn/version "1.0.0"}
                         ring/ring-core {:mvn/version "1.15.6"}
                         dev.data-star.clojure/http-kit {:mvn/version "1.0.0-RC8"}}})
