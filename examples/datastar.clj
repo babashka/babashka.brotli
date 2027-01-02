@@ -19,7 +19,7 @@
          '[clojure.string :as str]
          '[hiccup2.core :as h]
          '[org.httpkit.server :as http]
-         '[reitit.ring :as ring]
+         '[reitit.ring :as reitit]
          '[starfederation.datastar.clojure.adapter.common :as ac]
          '[starfederation.datastar.clojure.adapter.http-kit :as hk]
          '[starfederation.datastar.clojure.api :as d*])
@@ -34,6 +34,12 @@
 
 (defn counter []
   (h/html [:h1#counter "Clicks: " @clicks]))
+
+(defn push! [sses]
+  (locking clients
+    (run! #(d*/patch-elements! % (str (counter))) sses)))
+
+(add-watch clicks :push (fn [_ _ _ _] (push! @clients)))
 
 (defn page [_]
   {:status 200
@@ -54,20 +60,19 @@
                         hk/basic-profile)
      hk/on-open (fn [sse]
                   (swap! clients conj sse)
-                  (d*/patch-elements! sse (str (counter))))
+                  (push! [sse]))
      hk/on-close (fn [sse _] (swap! clients disj sse))}))
 
 (defn click [_]
   (swap! clicks inc)
-  (run! #(d*/patch-elements! % (str (counter))) @clients)
   {:status 204})
 
 (def app
-  (ring/ring-handler
-   (ring/router [["/" {:get page}]
-                 ["/updates" {:get updates}]
-                 ["/click" {:post click}]])
-   (ring/create-default-handler)))
+  (reitit/ring-handler
+   (reitit/router [["/" {:get page}]
+                   ["/updates" {:get updates}]
+                   ["/click" {:post click}]])
+   (reitit/create-default-handler)))
 
 (http/run-server app {:port 8080})
 (println "http://localhost:8080")
